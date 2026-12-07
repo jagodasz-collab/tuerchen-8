@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#030a05">
+<meta name="robots" content="noindex">
+<title>Türchen 08</title>
+<style>
+  :root{
+    --bg:#030a05; --fg:#39ff7a; --dim:#1f9a4a; --err:#ff4d5e; --warn:#ffd166;
+    --sq-l:#123f22; --sq-d:#0a2814;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Courier New", monospace;
+    --chess: "Apple Symbols","Segoe UI Symbol","DejaVu Sans","Noto Sans Symbols2",serif;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:var(--mono)}
+  body{overflow:hidden}
+  /* CRT-Scanlines */
+  body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:50;
+    background:repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 1px,transparent 1px 3px);mix-blend-mode:multiply}
+  body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:49;
+    background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.6) 100%)}
+
+  #app{height:100dvh;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+  #term{flex:1;overflow-y:auto;padding:16px 14px 8px;font-size:14px;line-height:1.5;text-shadow:0 0 6px rgba(57,255,122,.45)}
+  .line{white-space:pre-wrap;word-break:break-word;min-height:1.5em}
+  .cmd{color:#c8ffd9}
+  .cmd::before{content:"$ ";color:var(--dim)}
+  .dim{color:var(--dim)}
+  .err{color:var(--err);text-shadow:0 0 6px rgba(255,77,94,.5)}
+  .ok{color:var(--fg);font-weight:700}
+  .warn{color:var(--warn);text-shadow:0 0 6px rgba(255,209,102,.4)}
+  .cursor{display:inline-block;width:.6em;height:1.1em;background:var(--fg);vertical-align:-2px;animation:blink 1s steps(1) infinite}
+  @keyframes blink{50%{opacity:0}}
+
+  /* Brett */
+  .boardwrap{margin:12px auto 6px;width:min(92vw,400px)}
+  .board{display:grid;grid-template-columns:repeat(8,1fr);border:1px solid var(--dim);box-shadow:0 0 18px rgba(57,255,122,.25)}
+  .sq{aspect-ratio:1;display:flex;align-items:center;justify-content:center;position:relative;
+      font-family:var(--chess);font-size:min(9vw,40px);line-height:1;cursor:pointer;user-select:none;border:0;padding:0}
+  .sq.l{background:var(--sq-l)} .sq.d{background:var(--sq-d)}
+  .pw{color:#eafff0;text-shadow:0 0 1px #000,0 0 2px #000,0 0 8px rgba(57,255,122,.8)}
+  .pb{color:#020603;text-shadow:0 0 1px var(--fg),0 0 1px var(--fg),0 0 3px var(--fg)}
+  .sq.sel{outline:2px solid var(--fg);outline-offset:-2px;background:#1d6b38}
+  .sq.tgt::after{content:"";width:26%;height:26%;border-radius:50%;background:rgba(57,255,122,.55);position:absolute}
+  .sq.tgt.cap::after{width:84%;height:84%;background:transparent;border:2px solid rgba(57,255,122,.7)}
+  .sq.hint{animation:pulse 1s ease-in-out infinite}
+  @keyframes pulse{50%{background:#2a8f4c}}
+  .sq.mate{background:#6b0f19 !important;animation:matepulse .6s ease-in-out 4}
+  @keyframes matepulse{50%{background:#c01a2c}}
+  .sq .c{position:absolute;font-family:var(--mono);font-size:9px;color:var(--dim);opacity:.8}
+  .sq .cf{left:3px;bottom:2px} .sq .cr{right:3px;top:2px}
+  .board.shake{animation:shake .4s}
+  @keyframes shake{20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
+  .caption{font-size:12px;color:var(--dim);text-align:center;margin-top:6px}
+
+  /* Eingabe */
+  #prompt{display:flex;align-items:center;gap:6px;border-top:1px solid #0f3a1d;padding:10px 14px;background:#020703}
+  #prompt span{color:var(--dim)}
+  #in{flex:1;background:transparent;border:0;outline:0;color:var(--fg);font:16px var(--mono);caret-color:var(--fg)}
+  #in::placeholder{color:#155f2f}
+
+  /* Startbildschirm */
+  #start{position:fixed;inset:0;z-index:60;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;cursor:pointer;text-align:center;padding:24px}
+  #start pre{margin:0;font-size:min(3.2vw,14px);line-height:1.15;text-shadow:0 0 8px rgba(57,255,122,.6)}
+  #start .tap{font-size:15px;animation:blink 1.2s steps(1) infinite}
+  #start .sub{font-size:12px;color:var(--dim)}
+
+  /* Glitch */
+  .glitch{animation:glitch .9s steps(2) both}
+  @keyframes glitch{
+    0%{filter:none;transform:none}
+    15%{transform:translate(4px,-2px) skewX(8deg);filter:hue-rotate(90deg) contrast(2)}
+    30%{transform:translate(-6px,3px);clip-path:inset(20% 0 40% 0)}
+    45%{transform:translate(3px,0) skewX(-12deg);filter:invert(1)}
+    60%{clip-path:inset(60% 0 5% 0);transform:translate(-3px,-4px)}
+    80%{filter:brightness(3);opacity:.6}
+    100%{opacity:0}
+  }
+
+  /* Gutschein */
+  #reveal{position:fixed;inset:0;z-index:70;display:none;align-items:center;justify-content:center;padding:22px;
+    background:radial-gradient(ellipse at 50% 30%,#3a0a12 0%,#14040a 60%,#07020a 100%);overflow:hidden}
+  #reveal.on{display:flex}
+  #snow{position:absolute;inset:0;pointer-events:none}
+  .ticket{position:relative;width:min(88vw,370px);padding:30px 24px 22px;border-radius:18px;text-align:center;color:#fff6e6;
+    background:linear-gradient(160deg,#a3142a 0%,#7a0d1f 55%,#5b0817 100%);
+    box-shadow:0 20px 60px rgba(0,0,0,.6),0 0 0 2px #e8c170 inset,0 0 0 7px #a3142a inset,0 0 0 8px rgba(232,193,112,.6) inset;
+    font-family:Georgia,"Times New Roman",serif;opacity:0;transform:perspective(800px) rotateY(90deg) scale(.8)}
+  #reveal.on .ticket{animation:flipin 1.1s cubic-bezier(.2,.9,.25,1.15) .25s forwards}
+  @keyframes flipin{to{opacity:1;transform:perspective(800px) rotateY(0) scale(1)}}
+  .ticket .door{font:600 11px/1 var(--mono);letter-spacing:.28em;color:#e8c170;text-transform:uppercase}
+  .ticket h1{margin:14px 0 4px;font-size:15px;font-weight:400;letter-spacing:.42em;color:#e8c170}
+  .ticket .big{font-size:44px;line-height:1.05;margin:10px 0 6px;font-style:italic;text-shadow:0 2px 12px rgba(0,0,0,.35)}
+  .ticket .what{font-size:17px;margin-bottom:18px}
+  .ticket .rule{height:1px;background:linear-gradient(90deg,transparent,#e8c170,transparent);margin:16px 0}
+  .ticket .row{display:flex;justify-content:space-between;font-size:13px;margin:6px 0;gap:10px}
+  .ticket .row b{color:#e8c170;font-weight:400}
+  .ticket .fine{font-size:10.5px;color:#f3d9b0;opacity:.85;margin-top:14px;line-height:1.5}
+  .ticket .code{font:11px var(--mono);color:#e8c170;opacity:.8;margin-top:10px;letter-spacing:.12em}
+  .ticket .star{position:absolute;top:-16px;left:50%;transform:translateX(-50%);font-size:30px;filter:drop-shadow(0 0 10px #ffd86b)}
+  .shot{position:absolute;bottom:calc(16px + env(safe-area-inset-bottom));left:0;right:0;text-align:center;font:12px var(--mono);color:#e8c170;opacity:0;animation:fade 1s 2.2s forwards}
+  .shot a{color:#e8c170}
+  @keyframes fade{to{opacity:.85}}
+</style>
+</head>
+<body>
+
+<div id="start">
+<pre>
+ _____ _   _ ___  ___ _  _ ___ _  _
+|_   _| | | | _ \/ __| || | __| \| |
+  | | | |_| |   / (__| __ | _|| .` |
+  |_|  \___/|_|_\\___|_||_|___|_|\_|
+            [ 0 8 ]
+</pre>
+  <div class="tap">▶ tippen zum Verbinden</div>
+  <div class="sub">Ton an lohnt sich 🔊</div>
+</div>
+
+<div id="app">
+  <div id="term"></div>
+  <form id="prompt" autocomplete="off">
+    <span>marius@nordpol:~$</span>
+    <input id="in" placeholder="Zug oder Befehl …" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send">
+  </form>
+</div>
+
+<div id="reveal">
+  <canvas id="snow"></canvas>
+  <div class="ticket">
+    <div class="star">⭐</div>
+    <div class="door">Türchen 08 · entschlüsselt</div>
+    <h1>GUTSCHEIN</h1>
+    <div class="big">Massage</div>
+    <div class="what">30 Minuten, nur für dich</div>
+    <div class="rule"></div>
+    <div class="row"><b>Für</b><span>Marius</span></div>
+    <div class="row"><b>Von</b><span>Jagoda</span></div>
+    <div class="row"><b>Einlösbar</b><span>jederzeit</span></div>
+    <div class="row"><b>Gültig bis</b><span>für immer</span></div>
+    <div class="fine">Nicht übertragbar · kein Umtausch · Verlängerung<br>auf Nachfrage und mit Charme möglich.</div>
+    <div class="code">KEY: Sf7# · ERSTICKTES MATT</div>
+  </div>
+  <div class="shot">📸 Screenshot machen &amp; bei Jagoda einlösen · <a href="#" id="again">nochmal</a></div>
+</div>
+
+<script>
+(() => {
+  // ---------- Stellung: Weiß am Zug, einziges Matt in 1 ist Sg5–f7# (geprüft mit python-chess) ----------
+  const FEN = 'r1b3rk/pp4pp/1qn5/6N1/8/2P5/PP2QPPP/2B1R1K1';
+  const SOLUTION = 'g5f7';
+  const LEGAL = ['g5h7','g5f7','g5e6','g5e4','g5h3','g5f3','e2e8','e2e7','e2e6','e2a6','e2h5','e2e5','e2b5','e2g4','e2e4','e2c4','e2f3','e2e3','e2d3','e2d2','e2c2','e2f1','e2d1','g1h1','g1f1','e1f1','e1d1','c1f4','c1e3','c1d2','c3c4','h2h3','g2g3','b2b3','a2a3','h2h4','g2g4','b2b4','a2a4'];
+  const GLYPH = {k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
+  const DE = {k:'K',q:'D',r:'T',b:'L',n:'S',p:''};
+
+  const term = document.getElementById('term');
+  const input = document.getElementById('in');
+  let pos = {}, boardEl = null, sel = null, busy = true, fails = 0, solved = false;
+
+  function parseFEN(){
+    pos = {};
+    FEN.split('/').forEach((row, r) => {
+      let f = 0;
+      for (const ch of row){
+        if (/\d/.test(ch)) { f += +ch; continue; }
+        pos['abcdefgh'[f] + (8 - r)] = ch; f++;
+      }
+    });
+  }
+
+  // ---------- Ton ----------
+  let ac = null;
+  function tone(freq, dur = .03, vol = .025, type = 'square', when = 0){
+    if (!ac) return;
+    const t = ac.currentTime + when, o = ac.createOscillator(), g = ac.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    o.connect(g).connect(ac.destination); o.start(t); o.stop(t + dur + .02);
+  }
+  const click = () => tone(700 + Math.random() * 500, .015, .012);
+  const buzz = () => { tone(140, .25, .05, 'sawtooth'); tone(110, .3, .04, 'sawtooth', .12); };
+  const chime = () => [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, .5, .05, 'triangle', i * .11));
+
+  // ---------- Terminal ----------
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const scroll = () => { term.scrollTop = term.scrollHeight; };
+
+  async function type(text, cls = '', speed = 22){
+    const el = document.createElement('div');
+    el.className = 'line ' + cls;
+    const cur = document.createElement('span'); cur.className = 'cursor';
+    term.appendChild(el); el.appendChild(cur);
+    for (let i = 0; i < text.length; i++){
+      cur.before(text[i]);
+      if (i % 2 === 0 && text[i] !== ' ') click();
+      scroll();
+      await sleep(speed + (Math.random() < .06 ? 90 : 0));
+    }
+    cur.remove();
+    return el;
+  }
+  function print(text, cls = ''){
+    const el = document.createElement('div');
+    el.className = 'line ' + cls; el.textContent = text;
+    term.appendChild(el); scroll(); return el;
+  }
+
+  // ---------- Brett ----------
+  function drawBoard(){
+    if (!boardEl){
+      const wrap = document.createElement('div'); wrap.className = 'boardwrap';
+      boardEl = document.createElement('div'); boardEl.className = 'board';
+      wrap.appendChild(boardEl);
+      const cap = document.createElement('div'); cap.className = 'caption';
+      cap.textContent = 'Weiß am Zug · Matt in 1';
+      wrap.appendChild(cap);
+      term.appendChild(wrap);
+    }
+    boardEl.innerHTML = '';
+    for (let r = 8; r >= 1; r--){
+      for (let f = 0; f < 8; f++){
+        const sq = 'abcdefgh'[f] + r;
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'sq ' + ((f + r) % 2 ? 'l' : 'd');
+        b.dataset.sq = sq;
+        const p = pos[sq];
+        if (p){
+          const s = document.createElement('span');
+          s.className = p === p.toUpperCase() ? 'pw' : 'pb';
+          s.textContent = GLYPH[p.toLowerCase()] + '︎';
+          b.appendChild(s);
+        }
+        if (r === 1){ const c = document.createElement('span'); c.className = 'c cf'; c.textContent = 'abcdefgh'[f]; b.appendChild(c); }
+        if (f === 7){ const c = document.createElement('span'); c.className = 'c cr'; c.textContent = r; b.appendChild(c); }
+        b.addEventListener('click', () => onSquare(sq));
+        boardEl.appendChild(b);
+      }
+    }
+    scroll();
+  }
+  const sqEl = sq => boardEl.querySelector(`[data-sq="${sq}"]`);
+  const isWhite = sq => pos[sq] && pos[sq] === pos[sq].toUpperCase();
+
+  function clearMarks(){ boardEl.querySelectorAll('.sel,.tgt,.cap').forEach(e => e.classList.remove('sel','tgt','cap')); }
+
+  function onSquare(sq){
+    if (busy || solved) return;
+    if (sel && LEGAL.includes(sel + sq)){ const m = sel + sq; sel = null; clearMarks(); tryMove(m); return; }
+    clearMarks();
+    if (isWhite(sq) && sq !== sel){
+      sel = sq; click();
+      sqEl(sq).classList.add('sel');
+      LEGAL.filter(m => m.startsWith(sq)).forEach(m => {
+        const t = m.slice(2), e = sqEl(t);
+        e.classList.add('tgt'); if (pos[t]) e.classList.add('cap');
+      });
+    } else sel = null;
+  }
+
+  function moveName(m){
+    const p = pos[m.slice(0,2)].toLowerCase();
+    return DE[p] + m.slice(0,2) + (pos[m.slice(2)] ? 'x' : '–') + m.slice(2);
+  }
+
+  // Eingetippte Züge verstehen: g5f7, Sf7, Nf7, Sg5f7, Sxf7#, f7 …
+  function parseMove(raw){
+    let s = raw.trim().replace(/[#+x×\-–\s!?]/gi, '');
+    if (/^[a-h][1-8][a-h][1-8]$/i.test(s)) return s.toLowerCase();
+    const m = s.match(/^([KDQTRLBSN])?([a-h])?([1-8])?([a-h][1-8])$/i);
+    if (!m) return null;
+    const map = {k:'k',d:'q',q:'q',t:'r',r:'r',l:'b',b:'b',s:'n',n:'n'};
+    const piece = m[1] ? map[m[1].toLowerCase()] : 'p';
+    const to = m[4].toLowerCase();
+    const cands = LEGAL.filter(u => u.slice(2) === to && pos[u.slice(0,2)].toLowerCase() === piece
+      && (!m[2] || u[0] === m[2].toLowerCase()) && (!m[3] || u[1] === m[3]));
+    return cands.length === 1 ? cands[0] : (cands.length ? 'ambig' : 'illegal');
+  }
+
+  async function tryMove(m){
+    busy = true;
+    const name = moveName(m);
+    const from = m.slice(0,2), to = m.slice(2);
+    pos[to] = pos[from]; delete pos[from]; drawBoard();
+    await type('move ' + name, 'cmd', 30);
+
+    if (m === SOLUTION){ solved = true; return win(); }
+
+    await sleep(250);
+    await type('schwarz antwortet … kein Matt.', 'dim', 18);
+    print('✗ ZUGRIFF VERWEIGERT', 'err'); buzz();
+    boardEl.classList.add('shake'); setTimeout(() => boardEl.classList.remove('shake'), 450);
+    fails++;
+    await sleep(900);
+    parseFEN(); drawBoard();
+    if (fails === 2) await type('tipp: der schwarze König hat sich selbst eingemauert.', 'warn', 18);
+    if (fails === 4){ await type('tipp: ein Springer braucht keinen freien Weg …', 'warn', 18); sqEl('g5').classList.add('hint'); }
+    if (fails >= 6 && fails % 2 === 0) await type('letzter tipp: S nach f7. 😉', 'warn', 18);
+    busy = false;
+  }
+
+  async function win(){
+    sqEl('h8').classList.add('mate');
+    chime();
+    print('✓ SCHACHMATT', 'ok');
+    await type('ersticktes Matt. stilvoll, Marius.', 'dim', 22);
+    await sleep(400);
+    await type('open tuerchen_08.gift --key Sf7#', 'cmd', 26);
+    const bar = print('', 'ok');
+    for (let i = 0; i <= 20; i++){
+      const hex = Array.from({length: 6}, () => Math.floor(Math.random()*256).toString(16).padStart(2,'0')).join(' ');
+      bar.textContent = '[' + '█'.repeat(i) + '░'.repeat(20 - i) + '] ' + String(i * 5).padStart(3) + '%  ' + hex;
+      tone(300 + i * 40, .03, .02);
+      scroll();
+      await sleep(70 + Math.random() * 60);
+    }
+    print('✓ entschlüsselt. viel spaß damit ♥', 'ok');
+    await sleep(900);
+    document.getElementById('app').classList.add('glitch');
+    buzz();
+    await sleep(850);
+    document.getElementById('reveal').classList.add('on');
+    chime();
+    snow();
+  }
+
+  // ---------- Befehle ----------
+  document.getElementById('prompt').addEventListener('submit', async e => {
+    e.preventDefault();
+    const raw = input.value; input.value = '';
+    if (!raw.trim() || busy || solved) return;
+    const cmd = raw.trim().toLowerCase();
+    print(raw, 'cmd');
+
+    if (['help','hilfe','?'].includes(cmd)){
+      print('Figur antippen, dann Zielfeld. Oder Zug tippen: Lf4, Sf7, g5f7 …', 'dim');
+      print('Befehle: tipp · ls · whoami · clear', 'dim'); return;
+    }
+    if (['tipp','hint','tip'].includes(cmd)){ fails = Math.max(fails, 1); fails++;
+      if (fails < 4) print('tipp: der schwarze König hat sich selbst eingemauert.', 'warn');
+      else { print('tipp: ein Springer braucht keinen freien Weg …', 'warn'); sqEl('g5').classList.add('hint'); }
+      return; }
+    if (cmd === 'ls'){ print('tuerchen_08.gift   [VERSCHLÜSSELT 🔒]'); print('hinweis.txt'); return; }
+    if (cmd === 'whoami'){ print('marius'); return; }
+    if (cmd === 'clear'){ term.innerHTML = ''; boardEl = null; parseFEN(); drawBoard(); return; }
+    if (cmd.startsWith('sudo')){ print('Netter Versuch. 😏 Auch root braucht hier ein Schachmatt.', 'warn'); return; }
+    if (cmd.startsWith('rm ')){ print('Finger weg von meinem Adventskalender. 🎄', 'err'); return; }
+    if (cmd.startsWith('open') || cmd.startsWith('cat tuerchen')){ print('✗ Zugriff verweigert. Schlüssel benötigt.', 'err'); return; }
+    if (cmd === 'cat hinweis.txt'){ print('Der Schlüssel ist ein einziger Zug. Weiß setzt Schwarz matt – in 1.'); return; }
+
+    const m = parseMove(raw);
+    if (m === 'ambig'){ print('mehrdeutig – welche Figur? z. B. g5f7', 'warn'); return; }
+    if (!m || m === 'illegal' || !LEGAL.includes(m)){ print('✗ illegaler Zug (oder unbekannter Befehl). "hilfe" hilft.', 'err'); buzz(); return; }
+    tryMove(m);
+  });
+
+  // ---------- Schnee ----------
+  function snow(){
+    const c = document.getElementById('snow'), x = c.getContext('2d');
+    const fit = () => { c.width = innerWidth * devicePixelRatio; c.height = innerHeight * devicePixelRatio; };
+    fit(); addEventListener('resize', fit);
+    const flakes = Array.from({length: 120}, () => ({
+      x: Math.random(), y: Math.random() * -1, r: 1 + Math.random() * 2.6, v: .0008 + Math.random() * .0018,
+      w: Math.random() * Math.PI * 2, gold: Math.random() < .18
+    }));
+    (function frame(){
+      x.clearRect(0, 0, c.width, c.height);
+      for (const f of flakes){
+        f.y += f.v; f.w += .02;
+        if (f.y > 1.02){ f.y = -.02; f.x = Math.random(); }
+        x.beginPath();
+        x.arc((f.x + Math.sin(f.w) * .01) * c.width, f.y * c.height, f.r * devicePixelRatio, 0, 7);
+        x.fillStyle = f.gold ? 'rgba(232,193,112,.9)' : 'rgba(255,255,255,.85)';
+        x.fill();
+      }
+      requestAnimationFrame(frame);
+    })();
+  }
+
+  document.getElementById('again').addEventListener('click', e => { e.preventDefault(); location.reload(); });
+
+  // ---------- Ablauf ----------
+  async function boot(){
+    parseFEN();
+    await sleep(300);
+    await type('ssh marius@adventskalender.nordpol', 'cmd', 35);
+    await type('verbinde über tailscale …', 'dim', 14);
+    await sleep(500);
+    print('✓ verbunden mit nordpol-01 (100.64.12.24)', 'ok');
+    await type('Willkommen, Marius. Türchen 8 wartet auf dich.', '', 24);
+    print('');
+    await type('ls ~/tuerchen/', 'cmd', 35);
+    print('tuerchen_08.gift   [VERSCHLÜSSELT 🔒]');
+    print('hinweis.txt');
+    await type('open tuerchen_08.gift', 'cmd', 35);
+    print('✗ Zugriff verweigert. Schlüssel benötigt.', 'err'); buzz();
+    await sleep(500);
+    await type('cat hinweis.txt', 'cmd', 35);
+    await type('Der Schlüssel ist ein einziger Zug.', 'warn', 26);
+    await type('Weiß ist am Zug. Setz Schwarz matt – in 1.', 'warn', 26);
+    drawBoard();
+    await sleep(200);
+    await type('Figur antippen, dann Zielfeld. Oder unten tippen (z. B. Lf4). "hilfe" hilft.', 'dim', 12);
+    busy = false;
+  }
+
+  document.getElementById('start').addEventListener('click', function(){
+    try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch(_) {}
+    tone(880, .08, .04, 'square'); tone(1320, .1, .04, 'square', .09);
+    this.remove();
+    boot();
+  }, {once: true});
+})();
+</script>
+</body>
+</html>
