@@ -329,8 +329,9 @@
   // ---------- Befehle ----------
   document.getElementById('prompt').addEventListener('submit', async e => {
     e.preventDefault();
+    if (busy || solved) return;
     const raw = input.value; input.value = '';
-    if (!raw.trim() || busy || solved) return;
+    if (!raw.trim()) return;
     const cmd = raw.trim().toLowerCase();
     print(raw, 'cmd');
 
